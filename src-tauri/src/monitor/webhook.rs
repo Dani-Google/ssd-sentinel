@@ -191,14 +191,15 @@ pub(super) fn format_drive_line(d: &DriveAlertSummary) -> String {
     let temp = d
         .temperature_c
         .map_or_else(|| "—".into(), |t| format!("{t:.0}C"));
-    if d.reasons.is_empty() {
-        format!("{label} ({}, {pct}, {temp})", d.model)
+    let detail = if d.device.is_empty() {
+        format!("{pct}, {temp}")
     } else {
-        format!(
-            "{label} ({}, {pct}, {temp}: {})",
-            d.model,
-            d.reasons.join(", ")
-        )
+        format!("{}, {pct}, {temp}", d.model)
+    };
+    if d.reasons.is_empty() {
+        format!("{label} ({detail})")
+    } else {
+        format!("{label} ({detail}: {})", d.reasons.join(", "))
     }
 }
 
@@ -627,5 +628,46 @@ mod tests {
 
         let slack = build_webhook_payload(WebhookFormat::Slack, &note, &url, None).unwrap();
         assert_eq!(slack["attachments"][0]["color"], "#e04f5f");
+    }
+
+    fn drive_summary(device: &str, reasons: &[&str]) -> DriveAlertSummary {
+        DriveAlertSummary {
+            key: "d0".into(),
+            id: "d0".into(),
+            model: "Example SSD".into(),
+            device: device.into(),
+            kind: "SSD".into(),
+            severity: Severity::Warning,
+            health_percent: Some(91.0),
+            temperature_c: Some(64.0),
+            reasons: reasons.iter().map(|r| r.to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn drive_line_shows_model_once_without_a_device_path() {
+        let alert = drive_summary("", &["temp>=warn", "health<=low"]);
+        assert_eq!(
+            format_drive_line(&alert),
+            "Example SSD (91%, 64C: temp>=warn, health<=low)"
+        );
+
+        let recovery = drive_summary("", &[]);
+        assert_eq!(format_drive_line(&recovery), "Example SSD (91%, 64C)");
+    }
+
+    #[test]
+    fn drive_line_keeps_both_identifiers_with_a_device_path() {
+        let alert = drive_summary("/dev/nvme0n1", &["temp>=warn"]);
+        assert_eq!(
+            format_drive_line(&alert),
+            "/dev/nvme0n1 (Example SSD, 91%, 64C: temp>=warn)"
+        );
+
+        let recovery = drive_summary("/dev/sda", &[]);
+        assert_eq!(
+            format_drive_line(&recovery),
+            "/dev/sda (Example SSD, 91%, 64C)"
+        );
     }
 }
