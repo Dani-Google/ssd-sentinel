@@ -91,6 +91,14 @@
               "@type": "Answer",
               "text": "All original Rust, TypeScript, CSS, and PowerShell code in SSD Sentinel is MIT-licensed. Windows distributions include upstream smartmontools 7.5 (smartctl.exe, GNU GPL-2.0-or-later) in a separate subdirectory alongside its matching RELEASE_7_5 source archive on GitHub Releases."
             }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I help with SSD Sentinel without owning a spare drive?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. For example, you can test how a history chart draws missing readings, or run the CLI on the bundled synthetic snapshots in src-tauri/tests/fixtures. The first-contribution guide explains the local setup, and the list of open starter issues shows current tasks."
+            }
           }
         ]
       }
@@ -168,6 +176,11 @@
       <article class="faq-item">
         <h3>Can I test the UI without touching any physical disks?</h3>
         <p>Yes. Run <code>.\ssd-sentinel.exe --snapshot-dir .\src-tauri\tests\fixtures</code> to launch Snapshot Replay Mode against synthetic HDD + NVMe fixtures with zero physical storage writes or device probing.</p>
+      </article>
+
+      <article class="faq-item">
+        <h3>Can I help with SSD Sentinel without owning a spare drive?</h3>
+        <p>Yes. For example, you can test how a history chart draws missing readings, or run the CLI on the bundled synthetic snapshots in <code>src-tauri/tests/fixtures</code>. The <a href="https://github.com/yuefdev/ssd-sentinel/blob/main/docs/FIRST_CONTRIBUTIONS.md">first-contribution guide</a> explains the local setup, and the list of <a href="https://github.com/yuefdev/ssd-sentinel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee">open starter issues</a> shows current tasks.</p>
       </article>
 
       <article class="faq-item">
