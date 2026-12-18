@@ -179,6 +179,10 @@ th{{color:#929da7;font-weight:600}}.mono{{font-family:Consolas,monospace}}
                 .as_u64()
                 .map(|h| format!("{h} {}", t("sa", "h")))
                 .unwrap_or_else(|| "—".into());
+            let cycles = disk["metrics"]["power_cycles"]
+                .as_u64()
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| "—".into());
             let serial = disk["serial"]
                 .as_str()
                 .unwrap_or(t("Bilinmiyor", "Unknown"));
@@ -218,6 +222,7 @@ th{{color:#929da7;font-weight:600}}.mono{{font-family:Consolas,monospace}}
 <div class=\"kv\"><span>{}</span><strong>{}</strong></div>
 <div class=\"kv\"><span>{}</span><strong>{}</strong></div>
 <div class=\"kv\"><span>{}</span><strong>{}</strong></div>
+<div class=\"kv\"><span>{}</span><strong>{}</strong></div>
 <div class=\"kv\"><span>{}</span><strong class=\"mono\">{} · {}</strong></div>
 <div class=\"kv\"><span>{}</span><strong>{}{}</strong></div>
 <div class=\"kv\"><span>{}</span><strong>{} · {}</strong></div>
@@ -233,6 +238,8 @@ th{{color:#929da7;font-weight:600}}.mono{{font-family:Consolas,monospace}}
                 html_escape(&temp),
                 t("Çalışma Süresi", "Power-On Time"),
                 html_escape(&hours),
+                t("Güç Döngüsü", "Power Cycles"),
+                html_escape(&cycles),
                 t("Kapasite", "Capacity"),
                 html_escape(&fmt_bytes(&disk["metrics"]["capacity_bytes"])),
                 t("Toplam Yazılan", "Total Written"),
@@ -481,6 +488,38 @@ mod tests {
                 assert!(html.contains(&format!("{read}</span><strong>{expected}</strong>")));
                 assert!(!html.contains("SYNTHETIC001"));
                 assert!(html.contains(&mask_serial("SYNTHETIC001")));
+            }
+        }
+    }
+
+    #[test]
+    fn html_report_shows_power_cycles_beside_power_on_hours_in_both_languages() {
+        for (language, hours, cycles) in [
+            ("en", "Power-On Time</span><strong>1000 h", "Power Cycles"),
+            ("tr", "Çalışma Süresi</span><strong>1000 sa", "Güç Döngüsü"),
+        ] {
+            for (power_cycles, expected) in [
+                (Some(json!(10)), "10"),
+                (Some(json!(0)), "0"),
+                (Some(Value::Null), "—"),
+                (None, "—"),
+            ] {
+                let mut metrics = json!({"power_on_hours": 1000});
+                if let Some(value) = power_cycles {
+                    metrics["power_cycles"] = value;
+                }
+                let state = json!({
+                    "language": language,
+                    "disks": [{"serial": "SYNTHETIC002", "metrics": metrics}]
+                });
+                for redact in [false, true] {
+                    let html = render_html_report("snapshot", &state, None, redact);
+                    let pair = format!(
+                        "{hours}</strong></div>\n<div class=\"kv\"><span>{cycles}</span><strong>{expected}</strong>"
+                    );
+                    assert!(html.contains(&pair), "{language} redact={redact}: {pair}");
+                    assert_eq!(html.contains("SYNTHETIC002"), !redact);
+                }
             }
         }
     }
