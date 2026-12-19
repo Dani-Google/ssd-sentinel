@@ -584,7 +584,7 @@ pub fn run(args: &[String]) -> i32 {
                 }
                 "report" => {
                     if let Some(out_path) = pos.get(1) {
-                        let content = if out_path.ends_with(".json") || json_mode {
+                        let content = if has_json_extension(out_path) || json_mode {
                             let mut s = state.clone();
                             if redact {
                                 report::redact_value(&mut s);
@@ -945,6 +945,12 @@ fn lifetime_written(raw: &Value) -> String {
     format!("{amount} {}", UNITS[unit])
 }
 
+fn has_json_extension(path: &str) -> bool {
+    std::path::Path::new(path)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1146,6 +1152,52 @@ mod tests {
         let res = tiering::analyze_volume_replay(std::slice::from_ref(&disk), &disk, "/", &[]);
         assert!(res["summary_tr"].as_str().is_some_and(|s| !s.is_empty()));
         assert!(res["summary_en"].as_str().is_some_and(|s| !s.is_empty()));
+    }
+
+    #[test]
+    fn report_json_extension_is_case_insensitive() {
+        let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let fixtures_str = fixtures.to_string_lossy().into_owned();
+        let tmp = tempfile::tempdir().unwrap();
+
+        for name in ["snapshot.JSON", "snapshot.JsOn"] {
+            let out = tmp.path().join(name);
+            let args = vecs(&[
+                "report",
+                &out.to_string_lossy(),
+                "--snapshot-dir",
+                &fixtures_str,
+            ]);
+            assert_eq!(run(&args), 0, "{name}");
+            let written = fs::read_to_string(&out).unwrap();
+            let parsed: Value = serde_json::from_str(&written)
+                .unwrap_or_else(|e| panic!("{name} is not JSON: {e}"));
+            assert!(parsed["disks"].is_array(), "{name}");
+        }
+
+        let html = tmp.path().join("snapshot.json.html");
+        let args = vecs(&[
+            "report",
+            &html.to_string_lossy(),
+            "--snapshot-dir",
+            &fixtures_str,
+        ]);
+        assert_eq!(run(&args), 0);
+        let written = fs::read_to_string(&html).unwrap();
+        assert!(serde_json::from_str::<Value>(&written).is_err());
+        assert!(written.contains("<html"));
+
+        let forced = tmp.path().join("snapshot.html");
+        let args = vecs(&[
+            "report",
+            &forced.to_string_lossy(),
+            "--json",
+            "--snapshot-dir",
+            &fixtures_str,
+        ]);
+        assert_eq!(run(&args), 0);
+        let written = fs::read_to_string(&forced).unwrap();
+        assert!(serde_json::from_str::<Value>(&written).is_ok());
     }
 
     #[test]
