@@ -422,6 +422,9 @@ pub fn run(args: &[String]) -> i32 {
             if !root.exists() {
                 eprintln!("Path does not exist: {target}");
                 code = 1;
+            } else if !root.is_dir() {
+                eprintln!("Path is not a directory: {target}");
+                code = 1;
             } else {
                 let projs = dev_workspace::scan_directory_projects(&root);
                 let total_bytes: u64 = projs.iter().map(|p| p.artifact_bytes).sum();
@@ -992,6 +995,26 @@ mod tests {
 
     fn vecs(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn dev_requires_a_directory_but_accepts_an_empty_one() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("README.md");
+        std::fs::write(&file, "read me").unwrap();
+        let missing = tmp.path().join("missing");
+        let empty = tmp.path().join("empty");
+        std::fs::create_dir(&empty).unwrap();
+
+        for invalid in [&file, &missing] {
+            assert_eq!(
+                run(&vecs(&["dev", &invalid.to_string_lossy(), "--json"])),
+                1,
+                "expected dev to reject {}",
+                invalid.display()
+            );
+        }
+        assert_eq!(run(&vecs(&["dev", &empty.to_string_lossy(), "--json"])), 0);
     }
 
     #[test]
