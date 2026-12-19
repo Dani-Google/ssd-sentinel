@@ -103,14 +103,31 @@ export function optBtn(
 export const empty = (title: string, detail: string, ico = "info") =>
   `<div class="empty-state">${icon(ico)}<h3>${e(title)}</h3><p>${e(detail)}</p></div>`;
 
+export function chartSummary(
+  points: (number | null)[],
+  unit: string,
+  lang: Lang = getLang(),
+): string {
+  const values = points.filter(
+    (v): v is number => v !== null && Number.isFinite(v),
+  );
+  if (!values.length) return "";
+  const show = (v: number) =>
+    `${f(v, Number.isInteger(v) ? 0 : 1, lang)}${unit}`;
+  const latest = values[values.length - 1];
+  return `${L("Son değer", "Latest", lang)} ${show(latest)}. ${L("Aralık", "Range", lang)} ${show(Math.min(...values))}–${show(Math.max(...values))}.`;
+}
+
 export function chart(
   points: (number | null)[],
   colour = "var(--accent)",
   label = L("Ölçüm geçmişi", "Measurement history"),
+  summary = "",
 ): string {
   const known = points.flatMap((v, i) =>
     v === null || !Number.isFinite(v) ? [] : [{ v, i }],
-  );
+  
+                              );
   if (!known.length)
     return `<div class="chart-empty">${L("Henüz ölçüm yok", "No measurements yet")}</div>`;
   const min = Math.min(...known.map((p) => p.v)),
@@ -126,7 +143,7 @@ export function chart(
     if (!connected && known[k + 1]?.i !== i + 1)
       markers.push(`<circle cx="${cx}" cy="${cy}" r="3" fill="${e(colour)}"/>`);
   });
-  return `<svg class="line-chart" viewBox="0 0 600 110" preserveAspectRatio="none" role="img" aria-label="${e(label)}"><path d="M0 25h600M0 55h600M0 90h600" class="chart-grid"/><path d="${commands.join(" ")}" stroke="${e(colour)}" stroke-width="2.5" fill="none" vector-effect="non-scaling-stroke"/>${markers.join("")}</svg>`;
+  return `<svg class="line-chart" viewBox="0 0 600 110" preserveAspectRatio="none" role="img" aria-label="${e(summary ? `${label}. ${summary}` : label)}"><path d="M0 25h600M0 55h600M0 90h600" class="chart-grid"/><path d="${commands.join(" ")}" stroke="${e(colour)}" stroke-width="2.5" fill="none" vector-effect="non-scaling-stroke"/>${markers.join("")}</svg>`;
 }
 
 export function heading(
