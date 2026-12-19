@@ -134,6 +134,14 @@ ssd-sentinel-cli watch \
   --notify-recovery
 ```
 
+`watch --once --json` reports whether the poll completed via its process exit status, not whether the drives are healthy. For example, the fixture poll above exits with status `0`, but its JSON line reports `"status": "warning"` and `"exit_code": 1`. Scripts consuming `watch` should read the top-level JSON `exit_code` for each poll.
+
+For a one-shot health gate, use [`check`](#check-nagios--zabbix--cron--systemd-health-gate) instead. With the same fixtures, this command returns process exit status `1` for the warning:
+
+```bash
+ssd-sentinel-cli check --snapshot-dir src-tauri/tests/fixtures --json
+```
+
 - **Strict URL validation:** `--webhook` accepts only `http://` and `https://` endpoints without embedded credentials or control characters.
 - **Supported webhook formats (`--webhook-format`):** `generic`, `discord`, `slack`, `ntfy`, `gotify`, `telegram`.
 - **Reference Linux systemd user unit:** [`packaging/linux/ssd-sentinel-watch.service`](../packaging/linux/ssd-sentinel-watch.service).
