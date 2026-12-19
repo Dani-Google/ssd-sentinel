@@ -884,6 +884,37 @@ test("surfaceView escapes block status class and formats diagnosis score and bad
   setLang("tr");
 });
 
+test("overview temperature marker is hidden when the sensor has no reading", () => {
+  const marker = /<div class="temperature-scale"><span><\/span><i style="left:([\d.]+)%"><\/i><\/div>/;
+  const cases: { value: unknown; marker: number | null; status: [string, string] }[] = [
+    { value: null, marker: null, status: ["Bilinmiyor", "Unknown"] },
+    { value: undefined, marker: null, status: ["Bilinmiyor", "Unknown"] },
+    { value: Number.NaN, marker: null, status: ["Bilinmiyor", "Unknown"] },
+    { value: 0, marker: 2, status: ["Normal", "Normal"] },
+    { value: 70, marker: 70, status: ["Yüksek", "High"] },
+  ];
+  for (const c of cases) {
+    for (const [lang, i] of [["tr", 0], ["en", 1]] as const) {
+      setLang(lang);
+      const d = sampleDisk();
+      if (c.value === undefined) delete (d.metrics as { temperature_c?: unknown }).temperature_c;
+      else (d.metrics as { temperature_c: unknown }).temperature_c = c.value;
+      const html = overviewView({ disk: d, state: sampleState(), history: [], healthForecast: null });
+      const card = html.slice(html.indexOf("temperature-card"), html.indexOf("</article>", html.indexOf("temperature-card")));
+      const m = card.match(marker);
+      if (c.marker === null) {
+        assert.equal(m, null, `${lang} ${String(c.value)}`);
+        assert.ok(card.includes('<div class="temperature-scale"><span></span></div>'), `${lang} ${String(c.value)}`);
+      } else {
+        assert.equal(Number(m?.[1]), c.marker, `${lang} ${String(c.value)}`);
+      }
+      assert.ok(card.includes(`">${c.status[i]}</span>`), `${lang} ${String(c.value)}`);
+      assert.equal(card.includes('mini-status warning'), c.value === 70, `${lang} ${String(c.value)}`);
+    }
+  }
+  setLang("en");
+});
+
 test("overviewView clamps health and volume percentages and escapes alert level classes", () => {
   setLang("en");
   const d = sampleDisk();
