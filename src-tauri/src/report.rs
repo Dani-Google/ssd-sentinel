@@ -120,7 +120,8 @@ pub fn render_html_report(kind: &str, state: &Value, jobs: Option<&Value>, redac
     let stale_note = if state["stale"].as_bool() == Some(true) {
         format!(
             " <span class=\"pill warning stale\">{}</span>",
-            t(
+            crate::i18n::pick(
+                en,
                 "Uyarı: bu ölçümler güncel değil",
                 "Warning: these readings are stale"
             )
