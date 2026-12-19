@@ -247,6 +247,69 @@ mod tests {
         }
     }
 
+    fn drive_report(status: &str, reasons: &[&str]) -> Value {
+        json!({
+            "stale": false,
+            "drives": [{
+                "id": "disk-nvme0",
+                "model": "NVMe Pro",
+                "device": "/dev/nvme0n1",
+                "type": "NVMe SSD",
+                "status": status,
+                "health_percent": 92.0,
+                "temperature_c": 57.0,
+                "reasons": reasons
+            }]
+        })
+    }
+
+    #[test]
+    fn zero_cooldown_alerts_only_on_transitions() {
+        let warn = drive_report("warning", &["temp 57C >= warn 55C"]);
+        let crit = drive_report("critical", &["temp 68C >= crit 65C"]);
+        let ok = drive_report("ok", &[]);
+
+        for notify_recovery in [true, false] {
+            let mut tracker = AlertTracker::new(Duration::ZERO, notify_recovery);
+            let t0 = Instant::now();
+            let at = |secs: u64| t0 + Duration::from_secs(secs);
+
+            let first = tracker.evaluate(&warn, at(0));
+            assert_eq!(first.len(), 1, "notify_recovery={notify_recovery}");
+            assert_eq!(first[0].kind, NotificationKind::Alert);
+            assert_eq!(first[0].severity, Severity::Warning);
+
+            for secs in [1, 60, 3600, 7200] {
+                assert!(
+                    tracker.evaluate(&warn, at(secs)).is_empty(),
+                    "steady warning at {secs}s, notify_recovery={notify_recovery}"
+                );
+            }
+
+            let escalated = tracker.evaluate(&crit, at(7201));
+            assert_eq!(escalated.len(), 1);
+            assert_eq!(escalated[0].kind, NotificationKind::Alert);
+            assert_eq!(escalated[0].severity, Severity::Critical);
+            assert!(tracker.evaluate(&crit, at(10_800)).is_empty());
+
+            let recovered = tracker.evaluate(&ok, at(10_801));
+            if notify_recovery {
+                assert_eq!(recovered.len(), 1);
+                assert_eq!(recovered[0].kind, NotificationKind::Recovery);
+                assert_eq!(recovered[0].severity, Severity::Ok);
+            } else {
+                assert!(recovered.is_empty());
+            }
+            assert!(tracker.evaluate(&ok, at(14_400)).is_empty());
+
+            let again = tracker.evaluate(&warn, at(14_401));
+            assert_eq!(again.len(), 1, "notify_recovery={notify_recovery}");
+            assert_eq!(again[0].kind, NotificationKind::Alert);
+            assert_eq!(again[0].severity, Severity::Warning);
+            assert!(tracker.evaluate(&warn, at(18_000)).is_empty());
+        }
+    }
+
     #[test]
     fn alert_tracker_deduplicates_within_cooldown_escalates_and_recovers() {
         let mut tracker = AlertTracker::new(Duration::from_secs(300), true);
