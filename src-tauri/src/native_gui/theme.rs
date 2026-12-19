@@ -167,6 +167,10 @@ pub fn health_color(status: &str, percent: Option<f64>, p: &Palette) -> Color32 
 }
 
 pub fn fmt_bytes(bytes: Option<u64>) -> String {
+    fmt_bytes_u128(bytes.map(u128::from))
+}
+
+pub fn fmt_bytes_u128(bytes: Option<u128>) -> String {
     let Some(b) = bytes else {
         return "—".into();
     };
