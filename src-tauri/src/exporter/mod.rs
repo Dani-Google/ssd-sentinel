@@ -239,14 +239,14 @@ mod tests {
     use crate::core::{Config, Core};
     use std::path::PathBuf;
 
-    fn http_get(addr: SocketAddr, path: &str) -> (String, String) {
+    fn http_request(addr: SocketAddr, method: &str, path: &str) -> (String, String) {
         let mut stream = TcpStream::connect(addr).unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
         write!(
             stream,
-            "GET {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n"
+            "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n"
         )
         .unwrap();
         stream.flush().unwrap();
@@ -255,6 +255,47 @@ mod tests {
         let text = String::from_utf8_lossy(&raw).into_owned();
         let (head, body) = text.split_once("\r\n\r\n").unwrap();
         (head.to_owned(), body.to_owned())
+    }
+
+    fn http_get(addr: SocketAddr, path: &str) -> (String, String) {
+        http_request(addr, "GET", path)
+    }
+
+    #[test]
+    fn head_matches_get_headers_without_sending_a_body() {
+        let snapshot = Arc::new(RwLock::new(ExporterSnapshot {
+            metrics_text: "ssd_sentinel_up 1\n".to_owned(),
+            healthz_json: "{\"status\":\"ok\"}\n".to_owned(),
+            drives_count: 1,
+            stale: false,
+            last_refresh_unix: 1,
+        }));
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handler = thread::spawn(move || {
+            for _ in 0..8 {
+                let (stream, _) = listener.accept().unwrap();
+                handle_http_connection(stream, &snapshot);
+            }
+        });
+
+        for path in ["/metrics", "/healthz", "/", "/unknown"] {
+            let (get_head, get_body) = http_request(addr, "GET", path);
+            let (head_head, head_body) = http_request(addr, "HEAD", path);
+            assert_eq!(head_head, get_head, "HEAD headers differ for {path}");
+            assert!(head_body.is_empty(), "HEAD sent a body for {path}");
+            assert_eq!(
+                get_head
+                    .lines()
+                    .find_map(|line| line.strip_prefix("Content-Length: "))
+                    .unwrap()
+                    .parse::<usize>()
+                    .unwrap(),
+                get_body.len(),
+                "GET body length differs for {path}"
+            );
+        }
+        handler.join().unwrap();
     }
 
     #[test]

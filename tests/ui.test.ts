@@ -247,6 +247,59 @@ test("filterDeletedApps and inferAppRecoveryStatus handle v1.7 fields and legacy
   );
 });
 
+test("filterDeletedApps matches every token across mixed separators and Turkish spelling, keeping filter and order", () => {
+  const apps = [
+    {
+      name: "Çağrı Işık",
+      publisher: "Işık Yazılım",
+      exe_path: "D:\\Oyunlar/Çağrı\\IŞIK.exe",
+      category: "Oyun",
+      recovery_status: "reinstall_only",
+      sources: ["Prefetch"],
+    },
+    {
+      name: "Çağrı",
+      publisher: "Başka",
+      exe_path: "D:/Oyunlar/Cagri/cagri.exe",
+      category: "Oyun",
+      recovery_status: "reinstall_only",
+      sources: ["Prefetch"],
+    },
+    {
+      name: "Işık Çağrı",
+      publisher: "Işık Yazılım",
+      exe_path: "E:\\Uygulamalar/Işık\\cagri.exe",
+      category: "Uygulama",
+      recovery_status: "full_restore",
+      sources: ["VSS Gölge Kopya"],
+    },
+    {
+      name: "Çağrı Işık İkinci",
+      publisher: "Işık Yazılım",
+      exe_path: "D:/Oyunlar\\Çağrı/isik-ikinci.exe",
+      category: "Oyun",
+      recovery_status: "reinstall_only",
+      sources: ["Prefetch"],
+    },
+  ];
+  // Backslash and slash in the query both match either separator in paths;
+  // çağrı/ışık spellings normalize the same as cagri/isik.
+  assert.deepEqual(
+    filterDeletedApps(apps, "oyunlar\\çağrı ışık prefetch", "games").map((a) => a.name),
+    ["Çağrı Işık", "Çağrı Işık İkinci"],
+  );
+  assert.deepEqual(
+    filterDeletedApps(apps, "oyunlar/cagri/isik", "all").map((a) => a.name),
+    ["Çağrı Işık", "Çağrı Işık İkinci"],
+  );
+  assert.deepEqual(
+    filterDeletedApps(apps, "ÇAĞRI IŞIK", "full_restore").map((a) => a.name),
+    ["Işık Çağrı"],
+  );
+  // All tokens must match: no app has both terms.
+  assert.deepEqual(filterDeletedApps(apps, "çağrı olmayan", "all"), []);
+});
+
 test("isRecoverableRow blocks trimmed, unopenable media, and metadata-only entries", () => {
   assert.equal(isRecoverableRow({ source: "vss_shadow", trim_zeroed: false }), true);
   assert.equal(isRecoverableRow({ source: "mft_nonresident", trim_zeroed: false }), true);

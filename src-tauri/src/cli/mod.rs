@@ -422,6 +422,9 @@ pub fn run(args: &[String]) -> i32 {
             if !root.exists() {
                 eprintln!("Path does not exist: {target}");
                 code = 1;
+            } else if !root.is_dir() {
+                eprintln!("Path is not a directory: {target}");
+                code = 1;
             } else {
                 let projs = dev_workspace::scan_directory_projects(&root);
                 let total_bytes: u64 = projs.iter().map(|p| p.artifact_bytes).sum();
@@ -559,16 +562,7 @@ pub fn run(args: &[String]) -> i32 {
                                         d["device"].as_str().unwrap_or("")
                                     );
                                     for r in d["smart"].as_array().into_iter().flatten() {
-                                        println!(
-                                            "  {:>4} {:<32} raw={:<16} val={}",
-                                            r["id"].as_str().unwrap_or(""),
-                                            r["original"]
-                                                .as_str()
-                                                .or_else(|| r["name"].as_str())
-                                                .unwrap_or(""),
-                                            r["raw"].as_str().unwrap_or(""),
-                                            r["value"]
-                                        );
+                                        println!("{}", format_smart_row(r));
                                     }
                                 }
                             }
@@ -945,6 +939,22 @@ fn lifetime_written(raw: &Value) -> String {
     format!("{amount} {}", UNITS[unit])
 }
 
+fn format_smart_row(row: &Value) -> String {
+    let mut text = format!(
+        "  {:>4} {:<32} raw={:<16}",
+        row["id"].as_str().unwrap_or(""),
+        row["original"]
+            .as_str()
+            .or_else(|| row["name"].as_str())
+            .unwrap_or(""),
+        row["raw"].as_str().unwrap_or("")
+    );
+    if !row["value"].is_null() {
+        text.push_str(&format!(" val={}", row["value"]));
+    }
+    text
+}
+
 fn has_json_extension(path: &str) -> bool {
     std::path::Path::new(path)
         .extension()
@@ -954,6 +964,17 @@ fn has_json_extension(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_smart_rows_omit_missing_values_but_preserve_zero_and_raw_counters() {
+        let ata = json!({"id": "9", "original": "Power_On_Hours", "raw": "1234", "value": 0});
+        let nvme = json!({"id": "", "name": "Data Units Written", "raw": "1234567890123456789012345", "value": null});
+        assert!(format_smart_row(&ata).contains("raw=1234"));
+        assert!(format_smart_row(&ata).ends_with(" val=0"));
+        let nvme_row = format_smart_row(&nvme);
+        assert!(nvme_row.contains("raw=1234567890123456789012345"));
+        assert!(!nvme_row.contains(" val="));
+    }
 
     #[test]
     fn status_line_shows_lifetime_writes_and_keeps_zero_apart_from_missing() {
@@ -992,6 +1013,26 @@ mod tests {
 
     fn vecs(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn dev_requires_a_directory_but_accepts_an_empty_one() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("README.md");
+        std::fs::write(&file, "read me").unwrap();
+        let missing = tmp.path().join("missing");
+        let empty = tmp.path().join("empty");
+        std::fs::create_dir(&empty).unwrap();
+
+        for invalid in [&file, &missing] {
+            assert_eq!(
+                run(&vecs(&["dev", &invalid.to_string_lossy(), "--json"])),
+                1,
+                "expected dev to reject {}",
+                invalid.display()
+            );
+        }
+        assert_eq!(run(&vecs(&["dev", &empty.to_string_lossy(), "--json"])), 0);
     }
 
     #[test]

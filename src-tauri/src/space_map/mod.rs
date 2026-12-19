@@ -888,4 +888,37 @@ mod tests {
         .unwrap_err();
         assert!(err.contains("Invalid category"));
     }
+
+    #[test]
+    fn space_breakdown_counts_sqlite_sidecars_with_databases() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        for name in [
+            "cache.db",
+            "cache.db-wal",
+            "cache.db-shm",
+            "cache.sqlite",
+            "cache.sqlite-wal",
+            "cache.sqlite3-shm",
+            "mixed.SQLITE-WAL",
+            "notes-wal.txt",
+        ] {
+            std::fs::write(root.join(name), vec![1u8; 100]).unwrap();
+        }
+
+        let filtered = analyze_space(
+            root,
+            SpaceScanOptions {
+                category_filter: Some("databases_models".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        // Every database and sidecar, but not notes-wal.txt (documents).
+        assert_eq!(filtered.file_count, 7);
+        assert_eq!(filtered.deduplicated_bytes, 700);
+        assert_eq!(filtered.categories.len(), 1);
+        assert_eq!(filtered.categories[0].category, "databases_models");
+        assert!(filtered.top_files.iter().all(|f| f.name != "notes-wal.txt"));
+    }
 }

@@ -57,7 +57,7 @@
             "name": "Which Linux packages are provided?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "GitHub Releases publish .deb (Debian/Ubuntu/Mint), .rpm (Fedora/RHEL/Nobara), .AppImage, and portable .tar.gz archives with SHA256SUMS-linux.txt and SLSA provenance attestations, plus Arch PKGBUILDs in the repository."
+              "text": "GitHub Releases publish .deb (Debian/Ubuntu/Mint), .rpm (Fedora/RHEL/Nobara), .AppImage, and portable .tar.gz archives for x86-64 and ARM64 with architecture-specific checksum files (SHA256SUMS-linux.txt and SHA256SUMS-linux-aarch64.txt) and SLSA provenance attestations, plus Arch PKGBUILDs in the repository."
             }
           }
         ]
@@ -174,14 +174,60 @@
     <section>
       <h2>Install &amp; Verify on Linux</h2>
       <p>Download <code>.deb</code> (Debian/Ubuntu/Mint), <code>.rpm</code> (Fedora/RHEL/Nobara), <code>.AppImage</code>, or portable <code>.tar.gz</code> from <a href="https://github.com/yuefdev/ssd-sentinel/releases/latest">GitHub Releases</a>, or build via Arch <code>PKGBUILD</code> / <code>PKGBUILD-bin</code> in <code>packaging/linux/</code>.</p>
+      <p>Check your architecture with <code>uname -m</code> and replace <code>&lt;version&gt;</code> with the release version (without the leading <code>v</code>).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Package</th>
+              <th scope="col">x86-64 (amd64 / x86_64)</th>
+              <th scope="col">ARM64 (arm64 / aarch64)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">DEB</th>
+              <td><code>ssd-sentinel_&lt;version&gt;_amd64.deb</code></td>
+              <td><code>ssd-sentinel_&lt;version&gt;_arm64.deb</code></td>
+            </tr>
+            <tr>
+              <th scope="row">RPM</th>
+              <td><code>ssd-sentinel-&lt;version&gt;-1.x86_64.rpm</code></td>
+              <td><code>ssd-sentinel-&lt;version&gt;-1.aarch64.rpm</code></td>
+            </tr>
+            <tr>
+              <th scope="row">AppImage</th>
+              <td><code>SSD-Sentinel-&lt;version&gt;-x86_64.AppImage</code></td>
+              <td><code>SSD-Sentinel-&lt;version&gt;-aarch64.AppImage</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Portable tarball</th>
+              <td><code>ssd-sentinel-&lt;version&gt;-linux-x86_64.tar.gz</code></td>
+              <td><code>ssd-sentinel-&lt;version&gt;-linux-aarch64.tar.gz</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Checksums</th>
+              <td><code>SHA256SUMS-linux.txt</code></td>
+              <td><code>SHA256SUMS-linux-aarch64.txt</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <div class="notice-amber">
         <p><strong>Ubuntu 24.04+ AppImage note:</strong> Ubuntu 24.04 ships without legacy FUSE2 by default. Install <code>libfuse2t64</code> (<code>sudo apt install libfuse2t64</code>), extract with <code>--appimage-extract</code>, or prefer the native <code>.deb</code> / portable <code>.tar.gz</code> package.</p>
       </div>
+      <p>Download the package and matching checksum file from the same release into the same directory. Use only the example for your architecture, substituting your actual package filename if you chose a different format.</p>
       <div class="code-block">
         <button class="copy-btn" type="button" data-copy="linux-verify-cmd">Copy</button>
-        <pre><code id="linux-verify-cmd"># Verify Linux release assets against SLSA provenance and SHA256SUMS-linux.txt
+        <pre><code id="linux-verify-cmd"># Verify x86-64 (amd64) release assets
 gh attestation verify "ssd-sentinel_&lt;version&gt;_amd64.deb" --owner yuefdev
 sha256sum -c SHA256SUMS-linux.txt --ignore-missing</code></pre>
+      </div>
+      <div class="code-block">
+        <button class="copy-btn" type="button" data-copy="linux-verify-arm64-cmd">Copy</button>
+        <pre><code id="linux-verify-arm64-cmd"># Verify ARM64 (aarch64) release assets
+gh attestation verify "ssd-sentinel_&lt;version&gt;_arm64.deb" --owner yuefdev
+sha256sum -c SHA256SUMS-linux-aarch64.txt --ignore-missing</code></pre>
       </div>
       <p>Inspect the native GUI or CLI safely with zero physical disk access using Snapshot Replay Mode:</p>
       <div class="code-block">

@@ -278,7 +278,7 @@ pub fn health_with_mode(s: &Value, strict: bool) -> Health {
             );
         }
     }
-    if h.percent == Some(0) || (exit > 0 && h.percent.is_some()) {
+    if h.status != "critical" && (h.percent == Some(0) || (exit > 0 && h.percent.is_some())) {
         h.status = "warning".into();
     }
     h
