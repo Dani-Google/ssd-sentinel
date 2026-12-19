@@ -345,6 +345,31 @@ test("SMART raw sorting exposes direction and keeps a stable keyboard control in
   }
 });
 
+test("SMART Advanced exposes both states and is absent for raw-only rows in both languages", () => {
+  const disk = sampleDisk();
+  const rawOnly = { ...disk, smart: disk.smart.map((row) => ({
+    ...row, value: null, worst: null, threshold: null,
+  })) };
+  const props = { disk, state: null, search: "", filter: "all", sort: "id", field: "5" };
+  try {
+    for (const [lang, label] of [["en", "Advanced"], ["tr", "Gelişmiş"]] as const) {
+      setLang(lang);
+      for (const advanced of [false, true]) {
+        const html = smartView({ ...props, advanced });
+        const toggle = html.match(/<button\b[^>]*data-action="advanced"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
+        assert.ok(toggle.includes('id="smart-advanced"'));
+        assert.ok(toggle.includes('type="button"'));
+        assert.ok(toggle.includes(`aria-pressed="${advanced}"`));
+        assert.ok(toggle.endsWith(label + "</button>"));
+        const raw = smartView({ ...props, disk: rawOnly, advanced });
+        assert.ok(!raw.includes('data-action="advanced"'));
+      }
+    }
+  } finally {
+    setLang("tr");
+  }
+});
+
 test("SMART search ignores spaces around the query in both languages", () => {
   const disk = sampleDisk();
   disk.smart.push({ ...disk.smart[0], id: "197", original: "Current_Pending_Sector", level: "warning" });
