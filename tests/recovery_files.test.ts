@@ -252,3 +252,25 @@ test("recoveryPager and recoveryFileDetails handle boundary pages and escape con
   assert.ok(detailsHtml.includes("&lt;script&gt;summary&lt;/script&gt;"));
   assert.ok(detailsHtml.includes("Note &lt;b&gt;xss&lt;/b&gt;"));
 });
+
+test("filteredRecoveryFiles matches the localized name of carved files", () => {
+  const blank = { original_path: "", sub_type: undefined, ai_summary: undefined, product_name: null, publisher: null };
+  const items = [
+    makeItem({ ...blank, id: "doc", name: "Kurtarilan_Belge_0042.pdf", source: "carved" }),
+    makeItem({ ...blank, id: "photo", name: "Kurtarilan_Foto_0007.jpg", extension: "jpg", category: "photo", file_kind: "photo", source: "carved" }),
+    makeItem({ ...blank, id: "plain", name: "notes.pdf" }),
+  ];
+  const ids = (query: string, lang: "tr" | "en", category = "all") =>
+    filteredRecoveryFiles(items, { ...defaultRecoveryFileFilters, condition: "all", query, category }, lang).map((x) => x.id);
+
+  assert.equal(recoveryFileName(items[0], "en"), "Document 0042.pdf");
+  assert.deepEqual(ids("Docum", "en"), ["doc"]);
+  assert.deepEqual(ids("ment 0042", "en"), ["doc"]);
+  assert.deepEqual(ids("Fotoğ", "tr"), ["photo"]);
+  assert.deepEqual(ids("Kurtarilan_Belge", "en"), ["doc"]);
+  assert.deepEqual(ids("Docum", "tr"), []);
+  assert.deepEqual(ids("pdf", "en").sort(), ["doc", "plain"]);
+  assert.deepEqual(ids("pdf Docum", "en"), ["doc"]);
+  assert.deepEqual(ids("Docum", "en", "photo"), []);
+  assert.deepEqual(ids("Photo 0007", "en", "photo"), ["photo"]);
+});

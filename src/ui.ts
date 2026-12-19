@@ -199,7 +199,12 @@ export function aiNaturalFilter<
     publisher?: string | null;
     ai_summary?: string;
   },
->(items: T[], query: string, categoryFilter: string | ((item: T) => boolean) = "all"): T[] {
+>(
+  items: T[],
+  query: string,
+  categoryFilter: string | ((item: T) => boolean) = "all",
+  displayName?: (item: T) => string,
+): T[] {
   const tokens = recoverySearchKey(query.trim()).split(/\s+/).filter(Boolean);
   const systemTerms = ["sistem", "surucu", "kutuphane", "system", "driver", "library"];
   const categoryTerms: [string[], string[]][] = [
@@ -224,7 +229,7 @@ export function aiNaturalFilter<
     const extension = recoverySearchKey(item.extension ?? "").replace(/^\./, "");
     const screenshotTerms = item.file_kind === "screenshot" ? "screenshot screenshots ekran goruntusu ekran goruntuleri ekran alintisi" : "";
     const text = recoverySearchKey([
-      item.name, item.sub_type, item.product_name, item.publisher, item.extension, item.original_path, item.ai_summary, screenshotTerms,
+      item.name, displayName?.(item), item.sub_type, item.product_name, item.publisher, item.extension, item.original_path, item.ai_summary, screenshotTerms,
     ].join(" "));
 
     return tokens.every((token) => {
