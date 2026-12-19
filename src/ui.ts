@@ -395,12 +395,15 @@ export function filterDeletedApps<
   const q = recoverySearchKey(query.trim());
   if (!q) return list;
   const tokens = q.split(/\s+/).filter(Boolean);
-  for (const tok of tokens) {
-    list = list.filter((app) =>
-      recoverySearchKey(`${app.name} ${app.publisher ?? ""} ${app.exe_path} ${app.category ?? ""} ${app.winget_hint ?? ""} ${(app.sources ?? []).join(" ")} ${app.drive_letter ?? ""}`).includes(tok),
-    );
-  }
-  return list;
+  return list
+    .map((app) => ({
+      app,
+      text: recoverySearchKey(
+        `${app.name} ${app.publisher ?? ""} ${app.exe_path} ${app.category ?? ""} ${app.winget_hint ?? ""} ${(app.sources ?? []).join(" ")} ${app.drive_letter ?? ""}`,
+      ),
+    }))
+    .filter(({ text }) => tokens.every((tok) => text.includes(tok)))
+    .map(({ app }) => app);
 }
 
 export interface BenchmarkEvaluation {
