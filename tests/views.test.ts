@@ -491,6 +491,13 @@ test("history temperature trend hint counts only readings drawn by the chart", (
         const temp = html.match(/<svg[^>]*aria-label="(?:Temperature history|Sıcaklık geçmişi)(?:\. [^"]*)?"[\s\S]*?<\/svg>/)?.[0];
         const finite = readings.filter(Number.isFinite).length;
         assert.equal(!!temp, finite > 0);
+        if (temp) {
+          const low = available ? 0 : 42;
+          const label = lang === "en"
+            ? `Temperature history. Latest 42°C. Range ${low}–42°C.`
+            : `Sıcaklık geçmişi. Son değer 42°C. Aralık ${low}–42°C.`;
+          assert.ok(temp.includes(`aria-label="${label}"`));
+        }
         if (temp) assert.equal((temp.match(/<circle /g) ?? []).length, finite);
       }
     }

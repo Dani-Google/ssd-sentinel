@@ -112,10 +112,9 @@ export function chartSummary(
     (v): v is number => v !== null && Number.isFinite(v),
   );
   if (!values.length) return "";
-  const show = (v: number) =>
-    `${f(v, Number.isInteger(v) ? 0 : 1, lang)}${unit}`;
+  const show = (v: number) => f(v, Number.isInteger(v) ? 0 : 1, lang);
   const latest = values[values.length - 1];
-  return `${L("Son değer", "Latest", lang)} ${show(latest)}. ${L("Aralık", "Range", lang)} ${show(Math.min(...values))}–${show(Math.max(...values))}.`;
+  return `${L("Son değer", "Latest", lang)} ${show(latest)}${unit}. ${L("Aralık", "Range", lang)} ${show(Math.min(...values))}–${show(Math.max(...values))}${unit}.`;
 }
 
 export function chart(
@@ -126,8 +125,7 @@ export function chart(
 ): string {
   const known = points.flatMap((v, i) =>
     v === null || !Number.isFinite(v) ? [] : [{ v, i }],
-  
-                              );
+  );
   if (!known.length)
     return `<div class="chart-empty">${L("Henüz ölçüm yok", "No measurements yet")}</div>`;
   const min = Math.min(...known.map((p) => p.v)),
