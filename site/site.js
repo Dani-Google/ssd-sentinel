@@ -1,8 +1,13 @@
 (() => {
   const root = document.documentElement;
-  const saved = localStorage.getItem("ssd-sentinel-site-theme");
-  if (saved === "light" || saved === "dark") {
-    root.setAttribute("data-theme", saved);
+  const themeKey = "ssd-sentinel-site-theme";
+  try {
+    const saved = localStorage.getItem(themeKey);
+    if (saved === "light" || saved === "dark") {
+      root.setAttribute("data-theme", saved);
+    }
+  } catch {
+    // A stored preference is optional; keep the page's default theme.
   }
 
   const themeBtn = document.getElementById("theme-toggle");
@@ -18,8 +23,12 @@
     themeBtn.addEventListener("click", () => {
       const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
       root.setAttribute("data-theme", next);
-      localStorage.setItem("ssd-sentinel-site-theme", next);
       syncThemeLabel();
+      try {
+        localStorage.setItem(themeKey, next);
+      } catch {
+        // The new theme still applies on this page.
+      }
     });
   }
 
