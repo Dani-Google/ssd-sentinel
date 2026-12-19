@@ -415,6 +415,41 @@ test("historyView renders samples, charts, and events with escaping", () => {
   assert.ok(htmlTr.includes("Olay günlüğü"));
 });
 
+test("history temperature trend hint counts only readings drawn by the chart", () => {
+  const disk = sampleDisk();
+  try {
+    for (const lang of ["en", "tr"] as const) {
+      setLang(lang);
+      const hint = lang === "en" ? "Collect more samples for trends" : "Eğilim için daha fazla örnek gerekli";
+      const ready = lang === "en" ? "Recorded sample timestamps" : "Kaydedilmiş ölçüm zamanları";
+      const count = lang === "en" ? "3 samples" : "3 ölçüm";
+      for (const [readings, available] of [
+        [[null, 42, null], false],
+        [[0, null, 42], true],
+        [[null, Number.NaN, null], false],
+      ] as const) {
+        const history: History[] = readings.map((temperature_c, i) => ({
+          time: new Date(Date.UTC(2026, 11, 10, i)).toISOString(),
+          temperature_c,
+          health_percent: 98,
+          power_on_hours: i,
+          host_writes_bytes: 0,
+        }));
+        const html = historyView({ disk, state: null, history, events: [] });
+        assert.equal(html.includes(hint), !available, lang + ": " + readings.join(","));
+        assert.equal(html.includes(ready), available);
+        assert.ok(html.includes(count));
+        const temp = html.match(/<svg[^>]*aria-label="(?:Temperature history|Sıcaklık geçmişi)"[\s\S]*?<\/svg>/)?.[0];
+        const finite = readings.filter(Number.isFinite).length;
+        assert.equal(!!temp, finite > 0);
+        if (temp) assert.equal((temp.match(/<circle /g) ?? []).length, finite);
+      }
+    }
+  } finally {
+    setLang("tr");
+  }
+});
+
 test("history event times keep the active locale and invalid-date fallback across renders", () => {
   const disk = sampleDisk();
   const times = ["2026-05-08T00:00:00Z", "not-a-date", "2026-12-10T22:53:00Z"];
