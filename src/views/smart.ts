@@ -17,7 +17,7 @@ export interface SmartViewProps {
 export function smartView(props: SmartViewProps): string {
   const { disk: d, state, search, filter, sort, field, advanced } = props;
   const lang = getLang();
-  const q = search.toLocaleLowerCase(localeTag(lang));
+  const q = search.trim().toLocaleLowerCase(localeTag(lang));
   const translated = d.smart.map((r) => {
     const t = translateSmartField(r, lang);
     return { r, tName: t.name, tDesc: t.description };

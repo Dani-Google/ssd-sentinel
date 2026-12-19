@@ -345,6 +345,29 @@ test("SMART raw sorting exposes direction and keeps a stable keyboard control in
   }
 });
 
+test("SMART search ignores spaces around the query in both languages", () => {
+  const disk = sampleDisk();
+  disk.smart.push({ ...disk.smart[0], id: "197", original: "Current_Pending_Sector", level: "warning" });
+  const props = { disk, state: null, search: "", filter: "all", sort: "id", field: "5", advanced: false };
+  const rowCount = (html: string) => (html.match(/<tr class="/g) ?? []).length;
+  for (const lang of ["en", "tr"] as const) {
+    setLang(lang);
+    try {
+      const padded = smartView({ ...props, search: "   Reallocated_Sector_Ct  " });
+      assert.equal(rowCount(padded), 1, lang);
+      assert.ok(padded.includes("Reallocated_Sector_Ct"), lang);
+      assert.ok(padded.includes('value="   Reallocated_Sector_Ct  "'), lang);
+
+      assert.equal(rowCount(smartView({ ...props, search: "   " })), 2, lang);
+      const spacesWithWarnings = smartView({ ...props, search: "   ", filter: "warnings" });
+      assert.equal(rowCount(spacesWithWarnings), 1, lang);
+      assert.ok(spacesWithWarnings.includes("Current_Pending_Sector"), lang);
+    } finally {
+      setLang("tr");
+    }
+  }
+});
+
 test("SMART filters keep the inspector and highlighted row in sync", () => {
   const disk = sampleDisk();
   disk.smart.push({ ...disk.smart[0], id: "197", original: "Current_Pending_Sector", level: "warning" });
