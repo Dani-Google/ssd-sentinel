@@ -1,5 +1,5 @@
 Name:           ssd-sentinel
-Version:        1.13.0
+Version:        1.13.1
 Release:        1%{?dist}
 Summary:        NVMe/SATA/HDD storage diagnostics, io_uring benchmark, surface repair, and file recovery
 

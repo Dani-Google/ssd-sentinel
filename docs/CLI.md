@@ -87,6 +87,28 @@ ssd-sentinel --cli check --snapshot-dir src-tauri/tests/fixtures --json
 | `2` | **CRITICAL** | `stale == true`, zero drives detected, any drive has `health.status` in `["critical", "failing"]`, or `temperature_c >= --crit-temp` |
 | `3` | **UNKNOWN / ERROR** | Invalid threshold flag values or core initialization error |
 
+**Reading the fixture example.** The bundled fixtures contain drives whose SMART health is `warning`, so `check --snapshot-dir src-tauri/tests/fixtures --json` exits with `1`. That is the expected result of the sample, not a failed setup. The JSON says why:
+
+```json
+{
+  "status": "warning",
+  "exit_code": 1,
+  "stale": false,
+  "drives": [
+    {
+      "type": "HDD",
+      "status": "warning",
+      "health_percent": 100.0,
+      "temperature_c": 32.0,
+      "read_incomplete": false,
+      "reasons": ["health_status=warning"]
+    }
+  ]
+}
+```
+
+`status` and `exit_code` give the overall result, and each drive's `reasons` lists what raised it. Here every drive reports `health_status=warning`, while temperature and health percent are within the thresholds. An invocation problem looks different: the output has `"status": "error"`, `"exit_code": 3` and an `error` message instead of `drives`, for example when `--snapshot-dir` points to a folder that does not exist.
+
 - **Automated Linux monitoring:** Reference user units are provided in [`packaging/linux/ssd-sentinel-check.service`](../packaging/linux/ssd-sentinel-check.service) and [`packaging/linux/ssd-sentinel-check.timer`](../packaging/linux/ssd-sentinel-check.timer).
 
 ### `watch` (Continuous Daemon & Webhook Alerting)

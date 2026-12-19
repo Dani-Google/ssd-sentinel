@@ -117,6 +117,18 @@ pub fn render_html_report(kind: &str, state: &Value, jobs: Option<&Value>, redac
         t("Varsayılan", "Default")
     };
     let generated = Utc::now().format("%Y-%m-%d %H:%M:%S UTC").to_string();
+    let stale_note = if state["stale"].as_bool() == Some(true) {
+        format!(
+            " <span class=\"pill warning stale\">{}</span>",
+            crate::i18n::pick(
+                en,
+                "Uyarı: bu ölçümler güncel değil",
+                "Warning: these readings are stale"
+            )
+        )
+    } else {
+        String::new()
+    };
     let mut body = String::new();
     let _ = writeln!(
         body,
@@ -137,7 +149,7 @@ th,td{{text-align:left;padding:7px 8px;border-bottom:1px solid #252a2f}}
 th{{color:#929da7;font-weight:600}}.mono{{font-family:Consolas,monospace}}
 @media print{{body{{background:#fff;color:#111}}.card,.kv{{background:#fff;border-color:#ddd}}}}
 </style></head><body><div class=\"wrap\">
-<header><div><h1>SSD Sentinel v{} — {}</h1><div class=\"meta\">{}: {} · {}: {}</div></div>
+<header><div><h1>SSD Sentinel v{} — {}</h1><div class=\"meta\">{}: {} · {}: {}{}</div></div>
 <div class=\"meta\">{}: <strong>{}</strong> · {}: <strong>{}</strong> · {}: <strong>{}</strong></div></header>",
         if en { "en" } else { "tr" },
         html_escape(version),
@@ -150,6 +162,7 @@ th{{color:#929da7;font-weight:600}}.mono{{font-family:Consolas,monospace}}
         html_escape(&generated),
         t("Kaynak", "Source"),
         html_escape(source),
+        stale_note,
         t("Sağlık modu", "Health mode"),
         html_escape(health_mode),
         t("Seri maskeleme", "Serial masking"),
@@ -519,6 +532,47 @@ mod tests {
                     );
                     assert!(html.contains(&pair), "{language} redact={redact}: {pair}");
                     assert_eq!(html.contains("SYNTHETIC002"), !redact);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn html_report_warns_beside_the_source_when_readings_are_stale() {
+        for (language, warning) in [
+            ("en", "Warning: these readings are stale"),
+            ("tr", "Uyarı: bu ölçümler güncel değil"),
+        ] {
+            for (stale, shown) in [
+                (Some(json!(true)), true),
+                (Some(json!(false)), false),
+                (Some(Value::Null), false),
+                (Some(json!("true")), false),
+                (None, false),
+            ] {
+                let mut state = json!({
+                    "language": language,
+                    "source": "replay",
+                    "disks": [{"serial": "SYNTHETIC003", "metrics": {}}]
+                });
+                if let Some(value) = stale.clone() {
+                    state["stale"] = value;
+                }
+                for redact in [false, true] {
+                    let html = render_html_report("snapshot", &state, None, redact);
+                    let header =
+                        &html[html.find("<header>").unwrap()..html.find("</header>").unwrap()];
+                    assert_eq!(
+                        header.contains(warning),
+                        shown,
+                        "{language} {stale:?} redact={redact}"
+                    );
+                    assert_eq!(
+                        header.contains("pill warning stale"),
+                        shown,
+                        "{language} {stale:?} redact={redact}"
+                    );
+                    assert_eq!(html.contains("SYNTHETIC003"), !redact);
                 }
             }
         }

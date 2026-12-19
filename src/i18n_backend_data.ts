@@ -973,6 +973,7 @@ export const BACKEND_PAIRS: readonly (readonly [string, string])[] = [
   ["TRIM Zamanlayıcı", "fstrim.timer"],
   ["Tüm kategoriler", "All categories"],
   ["Üst klasör bulunamadı.", "Parent folder was not found."],
+  ["Uyarı: bu ölçümler güncel değil", "Warning: these readings are stale"],
   ["Uygulama", "App"],
   ["Uygulama kapanıyor.", "The application is shutting down."],
   ["Uzun Self-Test", "Long Self-Test"],
