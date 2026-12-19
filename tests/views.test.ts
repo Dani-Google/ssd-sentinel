@@ -5,6 +5,7 @@ import {
   active,
   button,
   chart,
+  chartSummary,
   clampPercent,
   date,
   deepRecoveryEstimateFor,
@@ -487,7 +488,7 @@ test("history temperature trend hint counts only readings drawn by the chart", (
         assert.equal(html.includes(hint), !available, lang + ": " + readings.join(","));
         assert.equal(html.includes(ready), available);
         assert.ok(html.includes(count));
-        const temp = html.match(/<svg[^>]*aria-label="(?:Temperature history|Sıcaklık geçmişi)"[\s\S]*?<\/svg>/)?.[0];
+        const temp = html.match(/<svg[^>]*aria-label="(?:Temperature history|Sıcaklık geçmişi)(?:\. [^"]*)?"[\s\S]*?<\/svg>/)?.[0];
         const finite = readings.filter(Number.isFinite).length;
         assert.equal(!!temp, finite > 0);
         if (temp) assert.equal((temp.match(/<circle /g) ?? []).length, finite);
@@ -1774,4 +1775,51 @@ test("buildOptimizeDryRun and buildDevCleanDryRun produce localized manifests", 
   assert.ok(optTr.rollback.includes("SQLite optimizations tablosunda"));
   const devTr = buildDevCleanDryRun("/tmp/target", 1_500_000, "tok-tr");
   assert.ok(devTr.writeBudget?.includes("Kaynak kod ve .env korunur"));
+});
+
+test("chart summary announces latest and range readings", () => {
+  assert.equal(
+    chartSummary([42], "°C", "en"),
+    "Latest 42°C. Range 42–42°C.",
+  );
+  assert.equal(
+    chartSummary([0, null, 42], "°C", "en"),
+    "Latest 42°C. Range 0–42°C.",
+  );
+  assert.equal(
+    chartSummary([38, Number.NaN, 41], "°C", "en"),
+    "Latest 41°C. Range 38–41°C.",
+  );
+  assert.equal(chartSummary([null, Number.NaN], "°C", "en"), "");
+  assert.equal(chartSummary([], "°C", "en"), "");
+  assert.equal(
+    chartSummary([97, 96], "%", "en"),
+    "Latest 96%. Range 96–97%.",
+  );
+  assert.equal(
+    chartSummary([38, 41], "°C", "tr"),
+    "Son değer 41°C. Aralık 38–41°C.",
+  );
+  const temperature = chart(
+    [38, 41],
+    "var(--blue)",
+    "Temperature history",
+    chartSummary([38, 41], "°C", "en"),
+  );
+  assert.ok(
+    temperature.includes(
+      'aria-label="Temperature history. Latest 41°C. Range 38–41°C."',
+    ),
+  );
+  const health = chart(
+    [98, 97, 96],
+    "var(--accent)",
+    "Health percentage history",
+    chartSummary([98, 97, 96], "%", "en"),
+  );
+  assert.ok(
+    health.includes(
+      'aria-label="Health percentage history. Latest 96%. Range 96–98%."',
+    ),
+  );
 });
