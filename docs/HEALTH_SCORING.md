@@ -22,10 +22,11 @@ Evaluated from `nvme_smart_health_information_log`:
 - **Critical conditions (`status = "critical"`):**
   - `critical_warning != 0`
   - `available_spare < available_spare_threshold`
+  - Remaining endurance reaches 0% with valid counters (`percentage_used` from 100 through 255).
 - **Remaining health percentage:**
   $$\text{percent} = \max(0,\; 100 - \text{percentage\_used})$$
 - **Warning escalation (`status = "warning"`):**
-  - `media_errors != 0` or `num_err_log_entries != 0` (otherwise `"ok"`).
+  - Remaining endurance is 1–20%, `media_errors != 0`, or `num_err_log_entries != 0`. A critical result takes precedence.
 
 ---
 

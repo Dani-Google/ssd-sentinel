@@ -676,6 +676,29 @@ mod tests {
     }
 
     #[test]
+    fn nvme_zero_endurance_stays_critical_at_the_boundary() {
+        for (used, exit, remaining, status) in [
+            (79, 0, 21, "ok"),
+            (79, 32, 21, "warning"),
+            (80, 0, 20, "warning"),
+            (99, 0, 1, "warning"),
+            (100, 0, 0, "critical"),
+            (100, 32, 0, "critical"),
+        ] {
+            let mut sample = sample_nvme_json("2.0");
+            sample["smartctl"]["exit_status"] = json!(exit);
+            sample["nvme_smart_health_information_log"]["percentage_used"] = json!(used);
+            let disk = normalise(&sample);
+            assert_eq!(disk.health.percent, Some(remaining));
+            assert_eq!(disk.health.status, status, "used={used}, exit={exit}");
+            assert_eq!(
+                disk.alerts.iter().any(|a| a.code == "critical"),
+                status == "critical"
+            );
+        }
+    }
+
+    #[test]
     fn nvme_oversized_and_out_of_range_counters() {
         let mut max_u64 = sample_nvme_json("2.0");
         max_u64["nvme_smart_health_information_log"]["data_units_written"] = json!(u64::MAX);
