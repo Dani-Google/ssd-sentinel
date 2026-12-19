@@ -73,7 +73,7 @@ export function filteredRecoveryFiles(items: RecoveredItem[], filters: RecoveryF
   const categoryFilter = category === "screenshot" || category === "project" || category === "infrastructure"
     ? (item: RecoveredItem) => fileKind(item) === category
     : category;
-  const matching = aiNaturalFilter(items, filters.query, categoryFilter).filter((item) => {
+  const matching = aiNaturalFilter(items, filters.query, categoryFilter, (item) => recoveryFileName(item, lang)).filter((item) => {
     if (filters.name === "recorded" && !hasRecordedName(item)) return false;
     if (filters.name === "carved" && hasRecordedName(item)) return false;
     switch (filters.condition) {
