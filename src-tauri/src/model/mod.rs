@@ -600,4 +600,86 @@ mod tests {
         assert_eq!(h_hdd.status, "ok");
         assert_eq!(h_hdd.percent, Some(100));
     }
+
+    #[test]
+    fn nvme_missing_or_malformed_counters() {
+        // Missing nvme_smart_health_information_log object.
+        let mut no_log = sample_nvme_json("1.4");
+        no_log
+            .as_object_mut()
+            .unwrap()
+            .remove("nvme_smart_health_information_log");
+        let disk_no_log = normalise(&no_log);
+        assert_eq!(disk_no_log.health.status, "unknown");
+        assert_eq!(disk_no_log.health.percent, None);
+        assert!(disk_no_log.smart.is_empty());
+        assert!(disk_no_log.metrics["written_bytes"].is_null());
+        assert!(disk_no_log.metrics["read_bytes"].is_null());
+        assert!(disk_no_log.metrics["percentage_used"].is_null());
+        assert!(disk_no_log
+            .alerts
+            .iter()
+            .any(|a| a.code == "unknown-health"));
+
+        // Partial log with null, negative, and string-typed counters.
+        let mut partial = sample_nvme_json("1.4");
+        partial["temperature"] = json!({ "current": null });
+        partial["nvme_smart_health_information_log"] = json!({
+            "critical_warning": 0,
+            "temperature": -12,
+            "available_spare": 100,
+            "available_spare_threshold": 10,
+            "percentage_used": "N/A",
+            "data_units_written": -500,
+            "data_units_read": "12345",
+            "media_errors": null,
+            "unsafe_shutdowns": "bad"
+        });
+        let disk_partial = normalise(&partial);
+        assert_eq!(disk_partial.health.status, "unknown");
+        assert_eq!(disk_partial.health.percent, None);
+        assert!(disk_partial.metrics["temperature_c"].is_null());
+        assert!(disk_partial.metrics["written_bytes"].is_null());
+        assert!(disk_partial.metrics["read_bytes"].is_null());
+        assert!(disk_partial.metrics["percentage_used"].is_null());
+        assert!(disk_partial.metrics["media_errors"].is_null());
+        assert!(disk_partial.metrics["unsafe_shutdowns"].is_null());
+    }
+
+    #[test]
+    fn nvme_oversized_and_out_of_range_counters() {
+        let mut max_u64 = sample_nvme_json("2.0");
+        max_u64["nvme_smart_health_information_log"]["data_units_written"] = json!(u64::MAX);
+        max_u64["nvme_smart_health_information_log"]["data_units_read"] = json!(u64::MAX);
+        max_u64["nvme_smart_health_information_log"]["media_errors"] = json!(u64::MAX);
+        max_u64["nvme_smart_health_information_log"]["unsafe_shutdowns"] = json!(u64::MAX);
+        max_u64["nvme_smart_health_information_log"]["percentage_used"] = json!(255);
+        let disk_max = normalise(&max_u64);
+        let expected_bytes = (u128::from(u64::MAX) * 512_000).to_string();
+        assert_eq!(disk_max.metrics["written_bytes"], json!(expected_bytes));
+        assert_eq!(disk_max.metrics["read_bytes"], json!(expected_bytes));
+        assert_eq!(disk_max.health.percent, Some(0));
+        assert_eq!(disk_max.health.status, "critical");
+        assert!(disk_max.alerts.iter().any(|a| a.code == "media_errors"));
+
+        // percentage_used > 255 and >u64::MAX data_units_written should not wrap or panic.
+        let mut over_pct = sample_nvme_json("2.0");
+        over_pct["nvme_smart_health_information_log"]["percentage_used"] = json!(256);
+        over_pct["nvme_smart_health_information_log"]["data_units_written"] =
+            serde_json::from_str::<Value>("340282366920938463463374607431768211455").unwrap();
+        let disk_over = normalise(&over_pct);
+        assert_eq!(disk_over.health.status, "unknown");
+        assert_eq!(disk_over.health.percent, None);
+        assert!(disk_over.metrics["written_bytes"].is_null());
+
+        // Out-of-range NVMe namespace IDs (eui64 / nguid) should be skipped.
+        let mut bad_ns = sample_nvme_json("1.4");
+        bad_ns["nvme_namespaces"] = json!([
+            { "eui64": { "oui": (1u64 << 24), "ext_id": 1 }, "nguid": "00000000000000000000000000000000" },
+            { "nguid": [256, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+        ]);
+        let disk_ns = normalise(&bad_ns);
+        assert!(disk_ns.nvme_eui64.is_empty());
+        assert!(disk_ns.nvme_nguid.is_empty());
+    }
 }
