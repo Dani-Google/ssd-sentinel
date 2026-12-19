@@ -37,8 +37,9 @@ pub fn classify_extension(ext: &str) -> &'static str {
         }
         "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "odt" | "txt" | "csv"
         | "tsv" | "log" | "rtf" | "epub" => "documents",
-        "sqlite" | "sqlite3" | "db" | "db-wal" | "parquet" | "arrow" | "gguf" | "safetensors"
-        | "onnx" | "pt" | "pth" | "ckpt" | "rdb" => "databases_models",
+        "sqlite" | "sqlite3" | "db" | "db-wal" | "db-shm" | "sqlite-wal" | "sqlite-shm"
+        | "sqlite3-wal" | "sqlite3-shm" | "parquet" | "arrow" | "gguf" | "safetensors" | "onnx"
+        | "pt" | "pth" | "ckpt" | "rdb" => "databases_models",
         "exe" | "dll" | "sys" | "so" | "dylib" | "a" | "rlib" | "o" | "obj" | "pdb" | "deb"
         | "rpm" | "msi" | "appimage" | "whl" | "jar" | "wasm" | "crate" => "binaries_packages",
         _ => "other",
@@ -131,6 +132,23 @@ mod tests {
         assert_eq!(classify_extension(".PDF"), "documents");
         assert_eq!(classify_extension(" .Mp4 "), "media");
         assert_eq!(classify_extension("VHDX"), "archives_images");
+        // SQLite WAL/SHM sidecars count with their databases, any case.
+        for ext in [
+            "db-wal",
+            "db-shm",
+            "sqlite-wal",
+            "sqlite-shm",
+            "sqlite3-wal",
+            "sqlite3-shm",
+            "DB-WAL",
+            "Sqlite-Shm",
+            "SQLITE3-WAL",
+        ] {
+            assert_eq!(classify_extension(ext), "databases_models", "{ext}");
+        }
+        // Unrelated names ending in -wal/-shm keep their own category.
+        assert_eq!(classify_extension("txt"), "documents");
+        assert_eq!(classify_extension("notes-wal"), "other");
 
         assert_eq!(format_human_bytes(512), "512 B");
         assert_eq!(format_human_bytes(1024), "1.00 KiB");
