@@ -33,18 +33,26 @@
   }
 
   document.querySelectorAll("[data-copy]").forEach((btn) => {
+    const originalLabel = btn.textContent;
+    let resetTimer;
+    let latestAttempt = 0;
+
     btn.addEventListener("click", async () => {
       const targetId = btn.getAttribute("data-copy");
       const codeEl = targetId ? document.getElementById(targetId) : null;
       if (!codeEl) return;
+      const attempt = ++latestAttempt;
       try {
         await navigator.clipboard.writeText(codeEl.textContent || "");
-        const prev = btn.textContent;
+        if (attempt !== latestAttempt) return;
+        clearTimeout(resetTimer);
         btn.textContent = "Copied";
-        setTimeout(() => {
-          btn.textContent = prev;
+        resetTimer = setTimeout(() => {
+          btn.textContent = originalLabel;
         }, 1600);
       } catch {
+        if (attempt !== latestAttempt) return;
+        clearTimeout(resetTimer);
         btn.textContent = "Copy manually";
       }
     });
