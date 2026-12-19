@@ -559,16 +559,7 @@ pub fn run(args: &[String]) -> i32 {
                                         d["device"].as_str().unwrap_or("")
                                     );
                                     for r in d["smart"].as_array().into_iter().flatten() {
-                                        println!(
-                                            "  {:>4} {:<32} raw={:<16} val={}",
-                                            r["id"].as_str().unwrap_or(""),
-                                            r["original"]
-                                                .as_str()
-                                                .or_else(|| r["name"].as_str())
-                                                .unwrap_or(""),
-                                            r["raw"].as_str().unwrap_or(""),
-                                            r["value"]
-                                        );
+                                        println!("{}", format_smart_row(r));
                                     }
                                 }
                             }
@@ -945,6 +936,22 @@ fn lifetime_written(raw: &Value) -> String {
     format!("{amount} {}", UNITS[unit])
 }
 
+fn format_smart_row(row: &Value) -> String {
+    let mut text = format!(
+        "  {:>4} {:<32} raw={:<16}",
+        row["id"].as_str().unwrap_or(""),
+        row["original"]
+            .as_str()
+            .or_else(|| row["name"].as_str())
+            .unwrap_or(""),
+        row["raw"].as_str().unwrap_or("")
+    );
+    if !row["value"].is_null() {
+        text.push_str(&format!(" val={}", row["value"]));
+    }
+    text
+}
+
 fn has_json_extension(path: &str) -> bool {
     std::path::Path::new(path)
         .extension()
@@ -954,6 +961,17 @@ fn has_json_extension(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_smart_rows_omit_missing_values_but_preserve_zero_and_raw_counters() {
+        let ata = json!({"id": "9", "original": "Power_On_Hours", "raw": "1234", "value": 0});
+        let nvme = json!({"id": "", "name": "Data Units Written", "raw": "1234567890123456789012345", "value": null});
+        assert!(format_smart_row(&ata).contains("raw=1234"));
+        assert!(format_smart_row(&ata).ends_with(" val=0"));
+        let nvme_row = format_smart_row(&nvme);
+        assert!(nvme_row.contains("raw=1234567890123456789012345"));
+        assert!(!nvme_row.contains(" val="));
+    }
 
     #[test]
     fn status_line_shows_lifetime_writes_and_keeps_zero_apart_from_missing() {
