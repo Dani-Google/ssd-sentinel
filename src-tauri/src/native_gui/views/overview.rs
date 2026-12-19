@@ -399,7 +399,6 @@ pub fn show(
     });
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::written_bytes;
