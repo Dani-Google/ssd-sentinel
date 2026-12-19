@@ -4,6 +4,15 @@ All notable changes to **SSD Sentinel** are documented in this file.
 
 ## [Unreleased]
 
+## [v1.13.1] — 2026-12-19
+
+- HTML reports flag stale readings and show power cycles and lifetime reads. CLI reports recognize mixed-case JSON extensions.
+- SMART search ignores surrounding spaces. Recovery search matches localized filenames and respects Office file extensions.
+- Missing temperature readings no longer draw a marker or count toward a trend. History charts show isolated samples.
+- Drive telemetry handles NVMe fallback readings, 4Kn SATA counters and write counter resets. The CLI warns when health is unknown.
+- Prometheus exposes drive temperature limits. Watch notifications avoid repeating model names.
+- Keyboard and screen reader support improved for SMART sorting and surface scans.
+
 ## [v1.13.0] — 2026-12-16
 
 ### Highlights
