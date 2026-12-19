@@ -473,16 +473,32 @@ try {
   await expect(page.locator("#smart-search")).toBeFocused();
   await page.locator("#smart-search").fill("");
   await page.locator(".disk-tile").first().click();
-  await expect(page.locator('[data-action="advanced"]')).toBeVisible();
-  await page.locator('[data-action="advanced"]').click();
-  await expect(page.locator(".smart-table th")).toHaveCount(6);
-  await page.screenshot({
-    path: path.join(output, "smart-dark.png"),
-    fullPage: true,
-  });
+  for (const [lang, label] of [["tr", "Gelişmiş"], ["en", "Advanced"]]) {
+    await page.locator(`[data-lang="${lang}"]`).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    const toggle = page.getByRole("button", { name: label, exact: true });
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await toggle.focus();
+    await page.keyboard.press("Space");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".smart-table th")).toHaveCount(6);
+    if (lang === "tr") {
+      await page.screenshot({
+        path: path.join(output, "smart-dark.png"),
+        fullPage: true,
+      });
+    }
+    await page.keyboard.press("Enter");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator(".smart-table th")).toHaveCount(3);
+  }
   await page.locator(".disk-tile").nth(1).click();
+  await expect(page.locator('[data-action="advanced"]')).toHaveCount(0);
+  await page.locator('[data-lang="tr"]').click();
   checks.push(
-    "SMART hides empty normalized columns on NVMe, keeps advanced columns on SATA HDD, and preserves Turkish search focus",
+    "SMART hides empty normalized columns on NVMe, preserves Turkish search focus, and keeps the SATA Advanced toggle focused and announced in TR/EN",
   );
   await page.locator('[data-page="performance"]').click();
   await expect(page.locator('[data-bench-preset="quick"]')).toBeVisible();
