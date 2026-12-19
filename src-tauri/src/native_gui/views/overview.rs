@@ -8,6 +8,15 @@ use egui::{Color32, RichText};
 use egui_plot::{Corner, Legend, Line, Plot, PlotPoints};
 use serde_json::Value;
 
+/// Lifetime host writes are stored as a decimal string (the counter can pass
+/// u64::MAX), but older snapshots carry a plain number. Accept both.
+fn written_bytes(value: &Value) -> Option<u128> {
+    value
+        .as_str()
+        .and_then(|s| s.trim().parse::<u128>().ok())
+        .or_else(|| value.as_u64().map(u128::from))
+}
+
 pub fn show(
     ui: &mut egui::Ui,
     state: &Value,
@@ -49,7 +58,7 @@ pub fn show(
     let temp = metrics["temperature_c"].as_f64();
     let poh = metrics["power_on_hours"].as_u64();
     let cap = metrics["capacity_bytes"].as_u64();
-    let written = metrics["written_bytes"].as_u64();
+    let written = written_bytes(&metrics["written_bytes"]);
 
     // Top Hero Card
     theme::card_frame(p).show(ui, |ui| {
@@ -147,7 +156,7 @@ pub fn show(
                         RichText::new(format!(
                             "{}: {} · {}: {}",
                             pick(en, "Yazım", "Writes"),
-                            theme::fmt_bytes(written),
+                            theme::fmt_bytes_u128(written),
                             pick(en, "Saat", "Hours"),
                             poh.map_or_else(|| "—".into(), |h| h.to_string())
                         ))
@@ -388,4 +397,40 @@ pub fn show(
                 });
         });
     });
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::written_bytes;
+    use crate::native_gui::theme::fmt_bytes_u128;
+    use serde_json::{json, Value};
+
+    #[test]
+    fn written_bytes_reads_decimal_strings_and_numbers() {
+        assert_eq!(
+            written_bytes(&json!("54000000000000")),
+            Some(54_000_000_000_000)
+        );
+        assert_eq!(written_bytes(&json!("0")), Some(0));
+        assert_eq!(
+            written_bytes(&json!(54_000_000_000_000u64)),
+            Some(54_000_000_000_000)
+        );
+    }
+
+    #[test]
+    fn written_bytes_keeps_values_above_u64_max() {
+        let above = u128::from(u64::MAX) + 1;
+        assert_eq!(written_bytes(&json!(above.to_string())), Some(above));
+        assert_eq!(fmt_bytes_u128(Some(above)), "18446.7 PB");
+    }
+
+    #[test]
+    fn written_bytes_rejects_missing_or_invalid_input() {
+        assert_eq!(written_bytes(&Value::Null), None);
+        assert_eq!(written_bytes(&json!("not-a-number")), None);
+        assert_eq!(written_bytes(&json!("-1")), None);
+        assert_eq!(written_bytes(&json!(-1)), None);
+    }
 }
